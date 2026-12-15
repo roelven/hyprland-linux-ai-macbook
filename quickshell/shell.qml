@@ -16,7 +16,8 @@ Scope {
     readonly property color accent: "#7aa2f7"
 
     property bool ccOpen: false
-    property string wifi: "…"
+    property string wifiName: "…"
+    property int wifiSignal: -1     // 0-100, -1 = not connected
     property string battery: "…"
     property real volume: 0        // 0..1
     property bool muted: false
@@ -31,7 +32,7 @@ Scope {
     Process {
         id: status
         command: ["sh", "-c",
-            "ssid=$(nmcli -t -f active,ssid,signal dev wifi 2>/dev/null | grep '^yes' | head -n1 | cut -d: -f2,3); " +
+            "ssid=$(nmcli -t -f active,signal,ssid dev wifi 2>/dev/null | grep '^yes' | head -n1 | cut -d: -f2-); " +
             "bat=$(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null); " +
             "st=$(cat /sys/class/power_supply/BAT0/status 2>/dev/null); " +
             "vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
@@ -40,8 +41,14 @@ Scope {
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.trim().split("|")
-                const w = (p[0] || "").split(":")
-                root.wifi = w[0] ? w[0] + "  " + (w[1] || "") + "%" : "Not connected"
+                const sep = (p[0] || "").indexOf(":")        // "signal:ssid"
+                if (sep > 0) {
+                    root.wifiSignal = parseInt(p[0].slice(0, sep))
+                    root.wifiName = p[0].slice(sep + 1).replace(/\\:/g, ":")
+                } else {
+                    root.wifiSignal = -1
+                    root.wifiName = "Not connected"
+                }
                 const charging = p[2] === "Charging" || p[2] === "Full"
                 root.battery = (p[1] ? p[1] + "%" : "n/a") + (charging ? " ⚡" : "")
                 const v = (p[3] || "").match(/([0-9.]+)/)
@@ -164,7 +171,22 @@ Scope {
                     Column {
                         anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                         Text { text: "Wi-Fi"; color: root.dim; font.pixelSize: 11 }
-                        Text { text: root.wifi; color: root.fg; font.pixelSize: 13 }
+                        Text { text: root.wifiName; color: root.fg; font.pixelSize: 13 }
+                    }
+                    // Signal bars: 4 ascending bars, lit by signal strength.
+                    Row {
+                        anchors { right: parent.right; rightMargin: 14; verticalCenter: parent.verticalCenter }
+                        spacing: 3
+                        Repeater {
+                            model: 4
+                            delegate: Rectangle {
+                                required property int index
+                                readonly property bool lit: root.wifiSignal >= [1, 25, 50, 75][index]
+                                width: 5; height: 6 + index * 4; radius: 1.5
+                                anchors.bottom: parent.bottom
+                                color: lit ? root.accent : root.bg
+                            }
+                        }
                     }
                 }
 
