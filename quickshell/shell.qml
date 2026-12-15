@@ -69,17 +69,30 @@ Scope {
         SystemClock { id: clock; precision: SystemClock.Minutes }
 
         Row {
-            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-            spacing: 6
+            anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
+            spacing: 0
             Repeater {
                 model: Hyprland.workspaces
-                delegate: Text {
+                delegate: Item {
+                    id: ws
                     required property var modelData
                     visible: modelData.id > 0
-                    text: modelData.id
-                    font.pixelSize: 13
-                    font.bold: modelData.focused
-                    color: modelData.focused ? root.accent : root.dim
+                    width: visible ? wsLabel.implicitWidth + 10 : 0
+                    height: 22
+                    Text {
+                        id: wsLabel
+                        anchors.centerIn: parent
+                        text: ws.modelData.id
+                        font.pixelSize: 13
+                        font.bold: ws.modelData.focused
+                        color: ws.modelData.focused ? root.accent : root.dim
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: Quickshell.execDetached(["hyprctl", "dispatch",
+                            "hl.dsp.focus({ workspace = " + ws.modelData.id + " })"])
+                    }
                 }
             }
         }
@@ -162,7 +175,9 @@ Scope {
                     property real value: 0
                     property bool dragging: false
                     property bool dimmed: false
+                    property string actionLabel: ""
                     signal moved(real v)
+                    signal action()
 
                     width: parent.width; height: 56; radius: 10; color: root.card
 
@@ -170,6 +185,24 @@ Scope {
                         x: 12; y: 8
                         text: row.label + "  " + Math.round(row.value * 100) + "%"
                         color: root.fg; font.pixelSize: 12
+                    }
+                    Rectangle {
+                        visible: row.actionLabel !== ""
+                        anchors { right: parent.right; rightMargin: 12; top: parent.top; topMargin: 6 }
+                        width: actionText.implicitWidth + 14; height: 20; radius: 6
+                        color: row.dimmed ? root.accent : root.bg
+                        Text {
+                            id: actionText
+                            anchors.centerIn: parent
+                            text: row.actionLabel
+                            font.pixelSize: 11
+                            color: row.dimmed ? root.bg : root.fg
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: row.action()
+                        }
                     }
                     Rectangle {
                         id: track
@@ -193,9 +226,14 @@ Scope {
 
                 SliderRow {
                     id: volSlider
-                    label: root.muted ? "Volume (muted)" : "Volume"
+                    label: "Volume"
                     value: root.volume
                     dimmed: root.muted
+                    actionLabel: root.muted ? "Unmute" : "Mute"
+                    onAction: {
+                        root.muted = !root.muted
+                        Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
+                    }
                     onMoved: (v) => { root.volume = v; volTimer.restart() }
                 }
                 SliderRow {
