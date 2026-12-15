@@ -22,6 +22,8 @@ Scope {
     property bool charging: false
     property real volume: 0        // 0..1
     property bool muted: false
+    property real micVolume: 1     // 0..1
+    property bool micMuted: false
     property real brightness: 1    // 0..1
 
     IpcHandler {
@@ -38,7 +40,8 @@ Scope {
             "st=$(cat /sys/class/power_supply/BAT0/status 2>/dev/null); " +
             "vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
             "br=$(brightnessctl -m 2>/dev/null | cut -d, -f4); " +
-            "echo \"$ssid|$bat|$st|$vol|$br\""]
+            "mic=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null); " +
+            "echo \"$ssid|$bat|$st|$vol|$br|$mic\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.trim().split("|")
@@ -56,6 +59,9 @@ Scope {
                 const v = (p[3] || "").match(/([0-9.]+)/)
                 if (v && !volSlider.dragging) root.volume = Math.min(1, parseFloat(v[1]))
                 root.muted = (p[3] || "").indexOf("MUTED") >= 0
+                const m = (p[5] || "").match(/([0-9.]+)/)
+                if (m && !micSlider.dragging) root.micVolume = Math.min(1, parseFloat(m[1]))
+                root.micMuted = (p[5] || "").indexOf("MUTED") >= 0
                 const b = parseInt(p[4] || "")
                 if (!isNaN(b) && !briSlider.dragging) root.brightness = b / 100
             }
@@ -281,7 +287,7 @@ Scope {
 
                 SliderRow {
                     id: volSlider
-                    label: "Volume"
+                    label: "Speakers"
                     value: root.volume
                     dimmed: root.muted
                     actionLabel: root.muted ? "Unmute" : "Mute"
@@ -290,6 +296,18 @@ Scope {
                         Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle"])
                     }
                     onMoved: (v) => { root.volume = v; volTimer.restart() }
+                }
+                SliderRow {
+                    id: micSlider
+                    label: "Microphone"
+                    value: root.micVolume
+                    dimmed: root.micMuted
+                    actionLabel: root.micMuted ? "Unmute" : "Mute"
+                    onAction: {
+                        root.micMuted = !root.micMuted
+                        Quickshell.execDetached(["wpctl", "set-mute", "@DEFAULT_AUDIO_SOURCE@", "toggle"])
+                    }
+                    onMoved: (v) => { root.micVolume = v; micTimer.restart() }
                 }
                 SliderRow {
                     id: briSlider
@@ -306,6 +324,11 @@ Scope {
         id: volTimer; interval: 80
         onTriggered: Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@",
             Math.round(root.volume * 100) + "%"])
+    }
+    Timer {
+        id: micTimer; interval: 80
+        onTriggered: Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SOURCE@",
+            Math.round(root.micVolume * 100) + "%"])
     }
     Timer {
         id: briTimer; interval: 80
