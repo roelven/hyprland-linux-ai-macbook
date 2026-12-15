@@ -1,10 +1,11 @@
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Bluetooth
 import QtQuick
 
 // Top bar: workspaces (left), clock (center), control-center button (right).
-// The control center (Wi-Fi, battery, volume, brightness) pops out under the button.
+// The control center (Wi-Fi, Bluetooth, battery, audio, brightness, keyboard backlight) pops out under the button.
 // Toggle from a keybind with: quickshell ipc call cc toggle
 Scope {
     id: root
@@ -76,7 +77,12 @@ Scope {
         running: true; repeat: true; triggeredOnStart: true
         onTriggered: if (!status.running) status.running = true
     }
-    onCcOpenChanged: if (ccOpen && !status.running) status.running = true
+    onCcOpenChanged: {
+        if (ccOpen && !status.running) status.running = true
+        // Don't leave the radio scanning (battery!) once the panel is closed.
+        if (!ccOpen && Bluetooth.defaultAdapter && Bluetooth.defaultAdapter.discovering)
+            Bluetooth.defaultAdapter.discovering = false
+    }
 
     // ---------- Bar ----------
     PanelWindow {
@@ -196,6 +202,118 @@ Scope {
                                 width: 5; height: 6 + index * 4; radius: 1.5
                                 anchors.bottom: parent.bottom
                                 color: lit ? root.accent : root.bg
+                            }
+                        }
+                    }
+                }
+
+                // Small pill button used by the Bluetooth tile
+                component Pill: Rectangle {
+                    id: pill
+                    property string text
+                    property bool active: false
+                    signal clicked()
+                    width: pillText.implicitWidth + 14; height: 20; radius: 6
+                    color: active ? root.accent : root.bg
+                    Text {
+                        id: pillText
+                        anchors.centerIn: parent
+                        text: pill.text; font.pixelSize: 11
+                        color: pill.active ? root.bg : root.fg
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: pill.clicked()
+                    }
+                }
+
+                // Bluetooth tile: power toggle, scan, and device list
+                Rectangle {
+                    id: btTile
+                    readonly property var adapter: Bluetooth.defaultAdapter
+                    width: parent.width; radius: 10; color: root.card
+                    height: btCol.implicitHeight + 16
+
+                    Column {
+                        id: btCol
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12; topMargin: 8 }
+                        spacing: 4
+
+                        Item {
+                            width: parent.width; height: 30
+                            Column {
+                                anchors.verticalCenter: parent.verticalCenter
+                                Text { text: "Bluetooth"; color: root.dim; font.pixelSize: 11 }
+                                Text {
+                                    color: root.fg; font.pixelSize: 13
+                                    text: !btTile.adapter ? "No adapter"
+                                        : !btTile.adapter.enabled ? "Off"
+                                        : btTile.adapter.discovering ? "Scanning…" : "On"
+                                }
+                            }
+                            Row {
+                                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                spacing: 6
+                                Pill {
+                                    visible: btTile.adapter && btTile.adapter.enabled
+                                    text: "Scan"
+                                    active: btTile.adapter && btTile.adapter.discovering
+                                    onClicked: btTile.adapter.discovering = !btTile.adapter.discovering
+                                }
+                                Pill {
+                                    visible: !!btTile.adapter
+                                    text: btTile.adapter && btTile.adapter.enabled ? "On" : "Off"
+                                    active: btTile.adapter && btTile.adapter.enabled
+                                    onClicked: btTile.adapter.enabled = !btTile.adapter.enabled
+                                }
+                            }
+                        }
+
+                        // Paired devices always; nearby unpaired ones only while scanning.
+                        Flickable {
+                            width: parent.width
+                            height: Math.min(deviceCol.implicitHeight, 112)
+                            contentHeight: deviceCol.implicitHeight
+                            clip: true
+                            visible: btTile.adapter && btTile.adapter.enabled && deviceCol.implicitHeight > 0
+                            Column {
+                                id: deviceCol
+                                width: parent.width
+                                Repeater {
+                                    model: Bluetooth.devices
+                                    delegate: Item {
+                                        id: dev
+                                        required property var modelData
+                                        readonly property bool known: modelData.paired || modelData.bonded
+                                        readonly property bool shown: known ||
+                                            (btTile.adapter.discovering && modelData.deviceName !== "")
+                                        visible: shown
+                                        width: deviceCol.width
+                                        height: shown ? 28 : 0
+                                        Text {
+                                            anchors { left: parent.left; right: devPill.left; rightMargin: 8
+                                                      verticalCenter: parent.verticalCenter }
+                                            elide: Text.ElideRight
+                                            font.pixelSize: 12
+                                            color: dev.modelData.connected ? root.accent : root.fg
+                                            text: dev.modelData.name || dev.modelData.address
+                                        }
+                                        Pill {
+                                            id: devPill
+                                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                                            active: dev.modelData.connected
+                                            text: dev.modelData.pairing ? "Pairing…"
+                                                : dev.modelData.connected ? "Disconnect"
+                                                : dev.known ? "Connect" : "Pair"
+                                            onClicked: {
+                                                if (dev.modelData.connected) dev.modelData.disconnect()
+                                                else if (dev.known) dev.modelData.connect()
+                                                else dev.modelData.pair()
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
