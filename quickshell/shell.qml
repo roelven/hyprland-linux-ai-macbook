@@ -3,8 +3,8 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 
-// Top bar: workspaces (left), clock (center), battery + control-center button (right).
-// The control center (Wi-Fi, volume, brightness) pops out under the button.
+// Top bar: workspaces (left), clock (center), control-center button (right).
+// The control center (Wi-Fi, battery, volume, brightness) pops out under the button.
 // Toggle from a keybind with: quickshell ipc call cc toggle
 Scope {
     id: root
@@ -18,7 +18,8 @@ Scope {
     property bool ccOpen: false
     property string wifiName: "…"
     property int wifiSignal: -1     // 0-100, -1 = not connected
-    property string battery: "…"
+    property int batteryPct: -1          // 0-100, -1 = unknown
+    property bool charging: false
     property real volume: 0        // 0..1
     property bool muted: false
     property real brightness: 1    // 0..1
@@ -49,8 +50,9 @@ Scope {
                     root.wifiSignal = -1
                     root.wifiName = "Not connected"
                 }
-                const charging = p[2] === "Charging" || p[2] === "Full"
-                root.battery = (p[1] ? p[1] + "%" : "n/a") + (charging ? " ⚡" : "")
+                root.charging = p[2] === "Charging" || p[2] === "Full"
+                const bp = parseInt(p[1] || "")
+                root.batteryPct = isNaN(bp) ? -1 : bp
                 const v = (p[3] || "").match(/([0-9.]+)/)
                 if (v && !volSlider.dragging) root.volume = Math.min(1, parseFloat(v[1]))
                 root.muted = (p[3] || "").indexOf("MUTED") >= 0
@@ -114,7 +116,6 @@ Scope {
         Row {
             anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
             spacing: 12
-            Text { color: root.fg; font.pixelSize: 13; text: root.battery }
             // Control-center button
             Rectangle {
                 width: 26; height: 18; radius: 5
@@ -186,6 +187,38 @@ Scope {
                                 anchors.bottom: parent.bottom
                                 color: lit ? root.accent : root.bg
                             }
+                        }
+                    }
+                }
+
+                // Battery tile: level bar, percentage and charging state
+                Rectangle {
+                    width: parent.width; height: 44; radius: 10; color: root.card
+                    Column {
+                        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                        Text { text: "Battery"; color: root.dim; font.pixelSize: 11 }
+                        Text {
+                            color: root.fg; font.pixelSize: 13
+                            text: root.batteryPct < 0 ? "No battery"
+                                : root.batteryPct + "%" + (root.charging ? "  ·  Charging" : "")
+                        }
+                    }
+                    Rectangle {      // battery body
+                        id: batBody
+                        visible: root.batteryPct >= 0
+                        anchors { right: parent.right; rightMargin: 18; verticalCenter: parent.verticalCenter }
+                        width: 34; height: 16; radius: 4
+                        color: root.bg
+                        border.color: root.dim; border.width: 1
+                        Rectangle {  // fill
+                            x: 2; y: 2; height: parent.height - 4; radius: 2
+                            width: Math.max(0, (parent.width - 4) * root.batteryPct / 100)
+                            color: root.charging ? "#9ece6a"
+                                 : root.batteryPct <= 15 ? "#f7768e" : root.accent
+                        }
+                        Rectangle {  // terminal nub
+                            x: parent.width; anchors.verticalCenter: parent.verticalCenter
+                            width: 3; height: 7; radius: 1; color: root.dim
                         }
                     }
                 }
