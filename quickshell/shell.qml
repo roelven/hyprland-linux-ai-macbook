@@ -3,73 +3,220 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 
-// Top bar: workspaces (left), clock (center), Wi-Fi + battery (right).
-PanelWindow {
-    id: bar
-    anchors { top: true; left: true; right: true }
-    implicitHeight: 26
-    color: "#1a1b26"
+// Top bar: workspaces (left), clock (center), battery + control-center button (right).
+// The control center (Wi-Fi, volume, brightness) pops out under the button.
+// Toggle from a keybind with: quickshell ipc call cc toggle
+Scope {
+    id: root
 
+    readonly property color bg: "#1a1b26"
+    readonly property color card: "#24283b"
     readonly property color fg: "#c0caf5"
     readonly property color dim: "#565f89"
     readonly property color accent: "#7aa2f7"
 
+    property bool ccOpen: false
     property string wifi: "…"
     property string battery: "…"
+    property real volume: 0        // 0..1
+    property bool muted: false
+    property real brightness: 1    // 0..1
 
-    SystemClock { id: clock; precision: SystemClock.Minutes }
+    IpcHandler {
+        target: "cc"
+        function toggle(): void { root.ccOpen = !root.ccOpen }
+    }
 
-    // One shell call every 10s for both Wi-Fi and battery (cheap on the old CPU).
+    // One shell call refreshes everything. Fast while the panel is open, slow otherwise.
     Process {
         id: status
         command: ["sh", "-c",
             "ssid=$(nmcli -t -f active,ssid,signal dev wifi 2>/dev/null | grep '^yes' | head -n1 | cut -d: -f2,3); " +
             "bat=$(cat /sys/class/power_supply/BAT0/capacity 2>/dev/null); " +
             "st=$(cat /sys/class/power_supply/BAT0/status 2>/dev/null); " +
-            "echo \"$ssid|$bat|$st\""]
+            "vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
+            "br=$(brightnessctl -m 2>/dev/null | cut -d, -f4); " +
+            "echo \"$ssid|$bat|$st|$vol|$br\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.trim().split("|")
                 const w = (p[0] || "").split(":")
-                bar.wifi = w[0] ? w[0] + " " + (w[1] || "") + "%" : "offline"
+                root.wifi = w[0] ? w[0] + "  " + (w[1] || "") + "%" : "Not connected"
                 const charging = p[2] === "Charging" || p[2] === "Full"
-                bar.battery = (p[1] ? p[1] + "%" : "n/a") + (charging ? " ⚡" : "")
+                root.battery = (p[1] ? p[1] + "%" : "n/a") + (charging ? " ⚡" : "")
+                const v = (p[3] || "").match(/([0-9.]+)/)
+                if (v && !volSlider.dragging) root.volume = Math.min(1, parseFloat(v[1]))
+                root.muted = (p[3] || "").indexOf("MUTED") >= 0
+                const b = parseInt(p[4] || "")
+                if (!isNaN(b) && !briSlider.dragging) root.brightness = b / 100
             }
         }
     }
     Timer {
-        interval: 10000; running: true; repeat: true; triggeredOnStart: true
-        onTriggered: status.running = true
+        interval: root.ccOpen ? 2000 : 10000
+        running: true; repeat: true; triggeredOnStart: true
+        onTriggered: if (!status.running) status.running = true
     }
+    onCcOpenChanged: if (ccOpen && !status.running) status.running = true
 
-    // Workspaces
-    Row {
-        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
-        spacing: 6
-        Repeater {
-            model: Hyprland.workspaces
-            delegate: Text {
-                required property var modelData
-                visible: modelData.id > 0
-                text: modelData.id
-                font.pixelSize: 13
-                font.bold: modelData.focused
-                color: modelData.focused ? bar.accent : bar.dim
+    // ---------- Bar ----------
+    PanelWindow {
+        id: bar
+        anchors { top: true; left: true; right: true }
+        implicitHeight: 26
+        color: root.bg
+
+        SystemClock { id: clock; precision: SystemClock.Minutes }
+
+        Row {
+            anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+            spacing: 6
+            Repeater {
+                model: Hyprland.workspaces
+                delegate: Text {
+                    required property var modelData
+                    visible: modelData.id > 0
+                    text: modelData.id
+                    font.pixelSize: 13
+                    font.bold: modelData.focused
+                    color: modelData.focused ? root.accent : root.dim
+                }
+            }
+        }
+
+        Text {
+            anchors.centerIn: parent
+            color: root.fg
+            font.pixelSize: 13
+            text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+        }
+
+        Row {
+            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+            spacing: 12
+            Text { color: root.fg; font.pixelSize: 13; text: root.battery }
+            // Control-center button
+            Rectangle {
+                width: 26; height: 18; radius: 5
+                anchors.verticalCenter: parent.verticalCenter
+                color: root.ccOpen ? root.accent : root.card
+                Text {
+                    anchors.centerIn: parent
+                    text: "☰"
+                    font.pixelSize: 12
+                    color: root.ccOpen ? root.bg : root.fg
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.ccOpen = !root.ccOpen
+                }
             }
         }
     }
 
-    Text {
-        anchors.centerIn: parent
-        color: bar.fg
-        font.pixelSize: 13
-        text: Qt.formatDateTime(clock.date, "ddd d MMM  HH:mm")
+    // ---------- Control center ----------
+    PanelWindow {
+        id: panel
+        visible: root.ccOpen
+        anchors { top: true; right: true }
+        margins { top: 30; right: 8 }
+        exclusionMode: ExclusionMode.Ignore
+        implicitWidth: 280
+        implicitHeight: content.implicitHeight + 24
+        color: "transparent"
+
+        // Click outside (or press Escape) closes it. The bar is included so its button still toggles.
+        HyprlandFocusGrab {
+            windows: [panel, bar]
+            active: root.ccOpen
+            onCleared: root.ccOpen = false
+        }
+
+        Rectangle {
+            anchors.fill: parent
+            radius: 12
+            color: root.bg
+            border.color: root.card
+            border.width: 1
+
+            Column {
+                id: content
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                spacing: 10
+
+                // Wi-Fi tile
+                Rectangle {
+                    width: parent.width; height: 44; radius: 10; color: root.card
+                    Column {
+                        anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                        Text { text: "Wi-Fi"; color: root.dim; font.pixelSize: 11 }
+                        Text { text: root.wifi; color: root.fg; font.pixelSize: 13 }
+                    }
+                }
+
+                // Reusable slider row
+                component SliderRow: Rectangle {
+                    id: row
+                    property string label
+                    property real value: 0
+                    property bool dragging: false
+                    property bool dimmed: false
+                    signal moved(real v)
+
+                    width: parent.width; height: 56; radius: 10; color: root.card
+
+                    Text {
+                        x: 12; y: 8
+                        text: row.label + "  " + Math.round(row.value * 100) + "%"
+                        color: root.fg; font.pixelSize: 12
+                    }
+                    Rectangle {
+                        id: track
+                        x: 12; y: 34; width: parent.width - 24; height: 8; radius: 4
+                        color: root.bg
+                        Rectangle {
+                            width: track.width * row.value; height: parent.height; radius: 4
+                            color: row.dimmed ? root.dim : root.accent
+                        }
+                    }
+                    MouseArea {
+                        x: 0; y: 26; width: parent.width; height: 24
+                        function setFrom(mx) {
+                            row.moved(Math.max(0, Math.min(1, (mx - 12) / track.width)))
+                        }
+                        onPressed: (m) => { row.dragging = true; setFrom(m.x) }
+                        onPositionChanged: (m) => { if (pressed) setFrom(m.x) }
+                        onReleased: row.dragging = false
+                    }
+                }
+
+                SliderRow {
+                    id: volSlider
+                    label: root.muted ? "Volume (muted)" : "Volume"
+                    value: root.volume
+                    dimmed: root.muted
+                    onMoved: (v) => { root.volume = v; volTimer.restart() }
+                }
+                SliderRow {
+                    id: briSlider
+                    label: "Brightness"
+                    value: root.brightness
+                    onMoved: (v) => { root.brightness = v; briTimer.restart() }
+                }
+            }
+        }
     }
 
-    Row {
-        anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-        spacing: 14
-        Text { color: bar.fg; font.pixelSize: 13; text: bar.wifi }
-        Text { color: bar.fg; font.pixelSize: 13; text: bar.battery }
+    // Throttle: apply 80 ms after the last drag movement so we don't spawn a process per pixel.
+    Timer {
+        id: volTimer; interval: 80
+        onTriggered: Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@",
+            Math.round(root.volume * 100) + "%"])
+    }
+    Timer {
+        id: briTimer; interval: 80
+        onTriggered: Quickshell.execDetached(["brightnessctl", "set",
+            Math.max(1, Math.round(root.brightness * 100)) + "%"])
     }
 }
