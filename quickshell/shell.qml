@@ -93,31 +93,69 @@ Scope {
 
         SystemClock { id: clock; precision: SystemClock.Minutes }
 
+        // Workspaces: 1-5 are always shown as dots (hollow = empty, filled = has windows,
+        // wide + blue = current, red = wants attention). Click to switch, scroll to cycle.
+        // Extra workspaces (6+) appear when they exist.
         Row {
-            anchors { left: parent.left; leftMargin: 4; verticalCenter: parent.verticalCenter }
+            id: wsRow
+            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
             spacing: 0
+
+            readonly property var items: {
+                const byId = {}
+                for (const w of Hyprland.workspaces.values) if (w.id > 0) byId[w.id] = w
+                const ids = [1, 2, 3, 4, 5]
+                for (const k in byId) { const n = parseInt(k); if (ids.indexOf(n) < 0) ids.push(n) }
+                ids.sort((a, b) => a - b)
+                return ids.map(id => ({ id: id, ws: byId[id] || null }))
+            }
+
             Repeater {
-                model: Hyprland.workspaces
+                model: wsRow.items
                 delegate: Item {
-                    id: ws
+                    id: dot
                     required property var modelData
-                    visible: modelData.id > 0
-                    width: visible ? wsLabel.implicitWidth + 10 : 0
+                    readonly property var ws: modelData.ws
+                    readonly property bool focused: ws ? ws.focused : false
+                    readonly property bool urgent: ws ? ws.urgent : false
+                    readonly property bool occupied: ws ? ws.toplevels.values.length > 0 : false
+
+                    width: (focused ? 22 : 10) + 12
                     height: 22
-                    Text {
-                        id: wsLabel
+                    Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutQuad } }
+
+                    Rectangle {
                         anchors.centerIn: parent
-                        text: ws.modelData.id
-                        font.pixelSize: 13
-                        font.bold: ws.modelData.focused
-                        color: ws.modelData.focused ? root.accent : root.dim
+                        width: dot.focused ? 22 : 10
+                        height: 10; radius: 5
+                        color: dot.urgent ? "#f7768e"
+                             : dot.focused ? root.accent
+                             : dot.occupied ? root.dim
+                             : "transparent"
+                        border.width: (dot.focused || dot.occupied || dot.urgent) ? 0 : 1
+                        border.color: root.dim
+                        opacity: dotMouse.containsMouse && !dot.focused ? 0.7 : 1
                     }
                     MouseArea {
+                        id: dotMouse
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: Quickshell.execDetached(["hyprctl", "dispatch",
-                            "hl.dsp.focus({ workspace = " + ws.modelData.id + " })"])
+                            "hl.dsp.focus({ workspace = " + dot.modelData.id + " })"])
                     }
+                }
+            }
+
+            // Scroll over the dots to cycle workspaces (throttled: touchpads send many events).
+            Timer { id: wheelCooldown; interval: 180 }
+            WheelHandler {
+                acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                onWheel: (e) => {
+                    if (wheelCooldown.running || e.angleDelta.y === 0) return
+                    wheelCooldown.start()
+                    Quickshell.execDetached(["hyprctl", "dispatch",
+                        "hl.dsp.focus({ workspace = \"" + (e.angleDelta.y > 0 ? "e-1" : "e+1") + "\" })"])
                 }
             }
         }
