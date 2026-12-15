@@ -23,10 +23,10 @@
 
 -- See https://wiki.hypr.land/configuring/core/monitors/
 hl.monitor({
-    output   = "",
-    mode     = "preferred",
-    position = "auto",
-    scale    = "auto",
+    output   = "eDP-1",
+    mode     = "1366x768@60",
+    position = "0x0",
+    scale    = 1,
 })
 
 
@@ -36,8 +36,9 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal    = "kitty"
-local fileManager = "dolphin"
-local menu        = "hyprlauncher"
+local fileManager = "thunar"
+local menu        = "wofi --show drun"
+local lock        = "hyprlock"
 
 
 -------------------
@@ -49,11 +50,12 @@ local menu        = "hyprlauncher"
 -- Autostart necessary processes (like notifications daemons, status bars, etc.)
 -- Or execute your favorite apps at launch like this:
 --
--- hl.on("hyprland.start", function () 
---   hl.exec_cmd(terminal)
---   hl.exec_cmd("nm-applet")
---   hl.exec_cmd("waybar & hyprpaper & firefox")
--- end)
+-- Each entry is guarded so a missing program doesn't break startup.
+hl.on("hyprland.start", function ()
+  hl.exec_cmd("command -v quickshell >/dev/null && quickshell")
+  hl.exec_cmd("command -v hypridle >/dev/null && hypridle")
+  hl.exec_cmd("command -v hyprpaper >/dev/null && hyprpaper")
+end)
 
 
 -------------------------------
@@ -112,7 +114,7 @@ hl.config({
     },
 
     decoration = {
-        rounding       = 10,
+        rounding       = 6,
         rounding_power = 2,
 
         -- Change transparency of focused and unfocused windows
@@ -120,14 +122,14 @@ hl.config({
         inactive_opacity = 1.0,
 
         shadow = {
-            enabled      = true,
+            enabled      = false, -- off: saves GPU on the HD 5000
             range        = 4,
             render_power = 3,
             color        = 0xee1a1a1a,
         },
 
         blur = {
-            enabled   = true,
+            enabled   = false, -- off: saves GPU on the HD 5000; set true for blur
             size      = 3,
             passes    = 1,
             vibrancy  = 0.1696,
@@ -212,8 +214,9 @@ hl.config({
 
 hl.config({
     misc = {
-        force_default_wallpaper = -1,    -- Set to 0 or 1 to disable the anime mascot wallpapers
-        disable_hyprland_logo   = false, -- If true disables the random hyprland logo / anime girl background. :(
+        force_default_wallpaper = 0,
+        disable_hyprland_logo   = true,
+        background_color        = 0xff1a1b26,
     },
 })
 
@@ -246,7 +249,10 @@ hl.config({
         sensitivity = 0, -- -1.0 - 1.0, 0 means no modification.
 
         touchpad = {
-            natural_scroll = false,
+            natural_scroll       = true,
+            tap_to_click         = true,
+            disable_while_typing = true,
+            clickfinger_behavior = true, -- 2-finger click = right, 3 = middle (Mac style)
         },
     },
 })
@@ -257,12 +263,7 @@ hl.gesture({
     action = "workspace"
 })
 
--- Example per-device config
--- See https://wiki.hypr.land/configuring/core/devices/ for more
-hl.device({
-    name        = "epic-mouse-v1",
-    sensitivity = -0.5,
-})
+-- Per-device config goes here, see https://wiki.hypr.land/configuring/core/devices/
 
 
 ---------------------
@@ -281,6 +282,9 @@ hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
 hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 hl.bind(mainMod .. " + J", hl.dsp.layout("togglesplit"))    -- dwindle only
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd(lock))
+hl.bind(mainMod .. " + SHIFT + R", hl.dsp.exec_cmd("hyprctl reload"))
+hl.bind("Print", hl.dsp.exec_cmd("mkdir -p ~/Pictures && grim ~/Pictures/shot-$(date +%F_%H-%M-%S).png"))
 
 -- Move focus with mainMod + arrow keys
 hl.bind(mainMod .. " + left",  hl.dsp.focus({ direction = "left" }))
