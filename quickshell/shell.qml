@@ -25,6 +25,7 @@ Scope {
     property real micVolume: 1     // 0..1
     property bool micMuted: false
     property real brightness: 1    // 0..1
+    property real kbdLight: 0      // 0..1 keyboard backlight
 
     IpcHandler {
         target: "cc"
@@ -41,7 +42,8 @@ Scope {
             "vol=$(wpctl get-volume @DEFAULT_AUDIO_SINK@ 2>/dev/null); " +
             "br=$(brightnessctl -m 2>/dev/null | cut -d, -f4); " +
             "mic=$(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null); " +
-            "echo \"$ssid|$bat|$st|$vol|$br|$mic\""]
+            "kb=$(brightnessctl -d smc::kbd_backlight -m 2>/dev/null | cut -d, -f4); " +
+            "echo \"$ssid|$bat|$st|$vol|$br|$mic|$kb\""]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = text.trim().split("|")
@@ -62,6 +64,8 @@ Scope {
                 const m = (p[5] || "").match(/([0-9.]+)/)
                 if (m && !micSlider.dragging) root.micVolume = Math.min(1, parseFloat(m[1]))
                 root.micMuted = (p[5] || "").indexOf("MUTED") >= 0
+                const k = parseInt(p[6] || "")
+                if (!isNaN(k) && !kbdSlider.dragging) root.kbdLight = k / 100
                 const b = parseInt(p[4] || "")
                 if (!isNaN(b) && !briSlider.dragging) root.brightness = b / 100
             }
@@ -315,6 +319,12 @@ Scope {
                     value: root.brightness
                     onMoved: (v) => { root.brightness = v; briTimer.restart() }
                 }
+                SliderRow {
+                    id: kbdSlider
+                    label: "Keyboard backlight"
+                    value: root.kbdLight
+                    onMoved: (v) => { root.kbdLight = v; kbdTimer.restart() }
+                }
             }
         }
     }
@@ -329,6 +339,11 @@ Scope {
         id: micTimer; interval: 80
         onTriggered: Quickshell.execDetached(["wpctl", "set-volume", "@DEFAULT_AUDIO_SOURCE@",
             Math.round(root.micVolume * 100) + "%"])
+    }
+    Timer {
+        id: kbdTimer; interval: 80
+        onTriggered: Quickshell.execDetached(["brightnessctl", "-d", "smc::kbd_backlight", "set",
+            Math.round(root.kbdLight * 100) + "%"])
     }
     Timer {
         id: briTimer; interval: 80
