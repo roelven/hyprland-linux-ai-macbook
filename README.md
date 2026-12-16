@@ -41,6 +41,20 @@ config files in place. A `.gitignore` whitelist keeps everything else in `~/.con
 4. Reboot, log in on tty1 (Hyprland starts by itself), then do the manual steps the script prints
    at the end (GitHub token, keyring password, Spotify/Vibe/Geary sign-ins).
 
+## zsh notes
+
+`home/.zshrc` was ported from a macOS config, not copied. Differences worth knowing:
+
+- **oh-my-zsh** is a plain git clone in `~/.oh-my-zsh` (loaded once; the old config loaded it twice via antigen).
+  Autosuggestions, syntax highlighting and completions come from pacman packages.
+- **Theme `passion`** is third-party (ChesterYue/ohmyzsh-theme-passion). The bootstrap downloads it pinned to a
+  reviewed commit and verifies a SHA-256. It needs `bc`.
+- **No ticking clock.** The theme redraws the prompt every second, which costs ~5% of a CPU core per idle terminal on
+  this laptop. `TMOUT=0` turns it off; set `TMOUT=5` in `~/.zshrc.local` for ~1%.
+- **No nvm.** `nvm` refuses to run while npm's `prefix` is set, which the Claude Code CLI install needs. Node comes from pacman.
+- **bash stays the login shell** so `~/.bash_profile` can start Hyprland on tty1. kitty starts zsh (`kitty/kitty.conf`).
+- **Secrets** go in `~/.zshrc.local`, which is never committed.
+
 ## Deliberately not in this repo
 
 - **Secrets and sessions:** the Firefox profile, GitHub token (lives in the gnome-keyring), mail

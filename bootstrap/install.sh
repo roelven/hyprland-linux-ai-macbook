@@ -22,11 +22,11 @@ if [[ $EUID -eq 0 ]]; then
     exit 1
 fi
 
-step "1/8  Packages"
+step "1/9  Packages"
 mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$REPO/bootstrap/packages.txt")
 run sudo pacman -S --needed "${PKGS[@]}"
 
-step "2/8  User config into ~/.config"
+step "2/9  User config into ~/.config"
 if [[ "$REPO" != "$HOME/.config" ]]; then
     # Copies the tracked config (and .git, so ~/.config becomes this repo). Existing files are kept.
     run mkdir -p "$HOME/.config"
@@ -35,13 +35,13 @@ else
     echo "    repo already lives in ~/.config"
 fi
 
-step "3/8  Home dotfiles (existing ones are backed up as *.~N~)"
+step "3/9  Home dotfiles (existing ones are backed up as *.~N~)"
 for f in "$REPO"/home/.[!.]* "$REPO"/home/*; do
     [[ -f "$f" ]] || continue
     run install -Dm644 --backup=numbered "$f" "$HOME/$(basename "$f")"
 done
 
-step "4/8  System files into /etc"
+step "4/9  System files into /etc"
 while IFS= read -r f; do
     rel="${f#"$REPO/system"}"
     run sudo install -Dm644 --backup=numbered "$f" "$rel"
@@ -52,17 +52,17 @@ run sudo locale-gen
 run sudo udevadm control --reload
 soft sudo udevadm trigger /dev/uinput
 
-step "5/8  Services"
+step "5/9  Services"
 run sudo systemctl enable --now NetworkManager.service bluetooth.service systemd-timesyncd.service
 run sudo systemctl daemon-reload
 run sudo systemctl start systemd-zram-setup@zram0.service
 soft systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service gnome-keyring-daemon.socket
 
-step "6/8  Wallpaper and folders"
+step "6/9  Wallpaper and folders"
 run install -Dm644 "$REPO/assets/wallpaper.png" "$HOME/Pictures/wallpaper.png"
 run mkdir -p "$HOME/Documents" "$HOME/Downloads" "$HOME/Applications"
 
-step "7/8  Git identity, Nautilus (Finder-style) and font settings"
+step "7/9  Git identity, Nautilus (Finder-style) and font settings"
 run git config --global user.name "Roel"
 run git config --global user.email "hello@roelvanderven.com"
 soft gsettings set org.gnome.nautilus.preferences default-folder-viewer 'list-view'
@@ -76,7 +76,29 @@ soft gsettings set org.gnome.desktop.interface font-hinting 'slight'
 run fc-cache -f
 soft xdg-mime default org.gnome.Nautilus.desktop inode/directory
 
-step "8/8  Claude Code CLI (npm, user prefix)"
+step "8/9  zsh: oh-my-zsh, the passion theme (pinned + checksum-verified), command-not-found database"
+# ~/.zshrc itself came from home/ in step 3. oh-my-zsh is a plain git clone (no installer script).
+if [[ -d "$HOME/.oh-my-zsh" ]]; then
+    echo "    ~/.oh-my-zsh already present"
+else
+    run git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh.git "$HOME/.oh-my-zsh"
+fi
+# Third-party theme (ChesterYue/ohmyzsh-theme-passion). Pinned to the commit that was reviewed.
+THEME_URL="https://raw.githubusercontent.com/ChesterYue/ohmyzsh-theme-passion/7f06398c0a3c046f80f6162047b64a1c0ab7f76d/passion.zsh-theme"
+THEME_SHA256="3a0781bfc9e745cb45dd79d33f803d0920526929146b1fadc8f46088ed2b90ff"
+THEME_FILE="$HOME/.oh-my-zsh/custom/themes/passion.zsh-theme"
+run mkdir -p "$(dirname "$THEME_FILE")"
+run curl -fsSL -o "$THEME_FILE" "$THEME_URL"
+if ((DRY)); then
+    echo "[dry-run] verify sha256 of $THEME_FILE"
+elif ! echo "$THEME_SHA256  $THEME_FILE" | sha256sum -c - >/dev/null; then
+    rm -f "$THEME_FILE"
+    echo "passion theme checksum mismatch - removed it, not using it" >&2
+    exit 1
+fi
+run sudo pkgfile -u
+
+step "9/9  Claude Code CLI (npm, user prefix)"
 run npm config set prefix "$HOME/.local"
 run npm install -g @anthropic-ai/claude-code
 
@@ -99,6 +121,7 @@ cat <<'EOF'
   6. Geary:        add your mail account. For iCloud use an app-specific password, IMAP on
                    imap.mail.me.com (TLS) and SMTP on smtp.mail.me.com with StartTLS (port 587).
   7. Firefox:      sign in to sync your profile.
+  7b. Secrets:     put API keys/tokens for zsh in ~/.zshrc.local (sourced by ~/.zshrc, never committed).
   8. Antigravity CLI (optional, was installed with its own script):
                    curl -fsSL https://antigravity.google/cli/install.sh | bash
                    Read the script first if you want to.
