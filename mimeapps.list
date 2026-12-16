@@ -1,0 +1,5 @@
+
+[Default Applications]
+x-scheme-handler/claude-cli=claude-code-url-handler.desktop
+x-scheme-handler/lechat=ai.mistral.lechat.desktop.desktop
+inode/directory=org.gnome.Nautilus.desktop

@@ -1,0 +1,17 @@
+# Whitelist: ignore everything in ~/.config except what is listed below.
+# ~/.config also holds browser profiles, app sessions and account data
+# (mozilla, gh, geary, spotify, le-chat-desktop, pulse, ...), which must never be committed.
+/*
+!/.gitignore
+!/README.md
+!/hypr/
+!/quickshell/
+!/spotify-launcher.conf
+!/mimeapps.list
+!/gtk-3.0/
+/gtk-3.0/*
+!/gtk-3.0/bookmarks
+!/bootstrap/
+!/home/
+!/system/
+!/assets/
