@@ -9,6 +9,7 @@
 !/spotify-launcher.conf
 !/kitty/
 !/fontconfig/
+!/firefox/
 !/mimeapps.list
 !/gtk-3.0/
 /gtk-3.0/*
