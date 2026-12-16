@@ -10,9 +10,8 @@
 [[ -n $ZSH_PROF ]] && zmodload zsh/zprof
 
 # --- Environment -------------------------------------------------------------
-export LANG=en_US.UTF-8
+# LANG and PATH (~/.local/bin) live in ~/.zshenv so ssh commands and scripts get them too.
 # Mac: also had yarn and pyenv-shims paths, /usr/local/bin and SSH_KEY_PATH. None apply here.
-export PATH="$HOME/.local/bin:$PATH"
 
 # --- pyenv (only when installed) ----------------------------------------------
 # Mac: `eval "$(pyenv init -)"` ran unconditionally, which errors in every new shell

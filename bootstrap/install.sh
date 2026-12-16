@@ -121,6 +121,7 @@ cat <<'EOF'
   6. Geary:        add your mail account. For iCloud use an app-specific password, IMAP on
                    imap.mail.me.com (TLS) and SMTP on smtp.mail.me.com with StartTLS (port 587).
   7. Firefox:      sign in to sync your profile.
+  7a. Login shell: run  chsh -s /usr/bin/zsh  (asks your password). Hyprland starts from ~/.zprofile on tty1.
   7b. Secrets:     put API keys/tokens for zsh in ~/.zshrc.local (sourced by ~/.zshrc, never committed).
   8. Antigravity CLI (optional, was installed with its own script):
                    curl -fsSL https://antigravity.google/cli/install.sh | bash

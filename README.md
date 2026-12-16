@@ -52,7 +52,9 @@ config files in place. A `.gitignore` whitelist keeps everything else in `~/.con
 - **No ticking clock.** The theme redraws the prompt every second, which costs ~5% of a CPU core per idle terminal on
   this laptop. `TMOUT=0` turns it off; set `TMOUT=5` in `~/.zshrc.local` for ~1%.
 - **No nvm.** `nvm` refuses to run while npm's `prefix` is set, which the Claude Code CLI install needs. Node comes from pacman.
-- **bash stays the login shell** so `~/.bash_profile` can start Hyprland on tty1. kitty starts zsh (`kitty/kitty.conf`).
+- **zsh is the login shell** (`chsh -s /usr/bin/zsh`, a manual step). `~/.zprofile` starts Hyprland on tty1 (what
+  `~/.bash_profile` used to do; that file stays as a fallback), and `~/.zshenv` sets `PATH`/`LANG` for every zsh,
+  including `ssh host command`. Scripts with a `#!/bin/bash` line still run under bash, which is correct.
 - **Secrets** go in `~/.zshrc.local`, which is never committed.
 
 ## Deliberately not in this repo
