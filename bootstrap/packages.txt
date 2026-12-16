@@ -28,6 +28,7 @@ hyprland
 hyprlock
 hyprpaper
 hyprshutdown
+inter-font
 kitty
 libva-intel-driver
 linux
@@ -39,6 +40,8 @@ nautilus
 neovim
 networkmanager
 nodejs
+noto-fonts
+noto-fonts-emoji
 npm
 openssh
 pipewire
@@ -52,6 +55,7 @@ sudo
 sushi
 thunar
 ttf-jetbrains-mono-nerd
+ttf-meslo-nerd
 wget
 wireplumber
 wl-clipboard
@@ -59,3 +63,4 @@ wofi
 xdg-desktop-portal-hyprland
 ydotool
 zram-generator
+zsh

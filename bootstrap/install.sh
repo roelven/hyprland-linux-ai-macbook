@@ -62,12 +62,18 @@ step "6/8  Wallpaper and folders"
 run install -Dm644 "$REPO/assets/wallpaper.png" "$HOME/Pictures/wallpaper.png"
 run mkdir -p "$HOME/Documents" "$HOME/Downloads" "$HOME/Applications"
 
-step "7/8  Git identity and Nautilus (Finder-style) settings"
+step "7/8  Git identity, Nautilus (Finder-style) and font settings"
 run git config --global user.name "Roel"
 run git config --global user.email "hello@roelvanderven.com"
 soft gsettings set org.gnome.nautilus.preferences default-folder-viewer 'list-view'
 soft gsettings set org.gnome.nautilus.list-view use-tree-view true
 soft gsettings set org.gnome.nautilus.list-view default-visible-columns "['name', 'size', 'type', 'date_modified']"
+soft gsettings set org.gnome.desktop.interface font-name 'Inter 10'
+soft gsettings set org.gnome.desktop.interface document-font-name 'Inter 10'
+soft gsettings set org.gnome.desktop.interface monospace-font-name 'MesloLGS Nerd Font Mono 10'
+soft gsettings set org.gnome.desktop.interface font-antialiasing 'rgba'
+soft gsettings set org.gnome.desktop.interface font-hinting 'slight'
+run fc-cache -f
 soft xdg-mime default org.gnome.Nautilus.desktop inode/directory
 
 step "8/8  Claude Code CLI (npm, user prefix)"

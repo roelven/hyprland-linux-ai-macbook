@@ -14,6 +14,8 @@ config files in place. A `.gitignore` whitelist keeps everything else in `~/.con
 | `hypr/` | Hyprland (Lua config), hypridle, hyprlock, hyprpaper |
 | `quickshell/shell.qml` | Top bar + control center (Wi-Fi, Bluetooth, battery, audio, brightness, keyboard backlight) |
 | `spotify-launcher.conf` | Run Spotify natively on Wayland |
+| `kitty/kitty.conf` | Terminal: Meslo Nerd Font, padding, starts zsh |
+| `fontconfig/fonts.conf` | LCD subpixel rendering + light hinting; Inter (UI), Meslo (mono), Noto Color Emoji |
 | `mimeapps.list`, `gtk-3.0/bookmarks` | Default apps (Nautilus for folders), file manager sidebar |
 | `home/` | Dotfiles copied to `~` (`.bash_profile` starts Hyprland on tty1, `.bashrc`, `AGENTS.md`) |
 | `system/etc/` | System files copied to `/etc` (Wi-Fi driver config, zram, udev rule for `ydotool`, hostname, locale, keymap) |
