@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# Bootstrap this MacBook Air (Arch Linux + Hyprland) from this repository.
+#
+#   bootstrap/install.sh             do it for real (asks for sudo when needed)
+#   bootstrap/install.sh --dry-run   only print what would be done
+#
+# Assumes a working base Arch install (bootloader, user, network) and that you are
+# logged in as the normal user. Safe to re-run: files are backed up, packages use --needed.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DRY=0
+[[ "${1:-}" == "--dry-run" ]] && DRY=1
+
+run()  { if ((DRY)); then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
+step() { printf '\n==> %s\n' "$*"; }
+# Commands that may legitimately fail outside a graphical login session.
+soft() { if ((DRY)); then printf '[dry-run] %s\n' "$*"; else "$@" || printf '    (skipped: %s - run again after logging in)\n' "$1"; fi; }
+
+if [[ $EUID -eq 0 ]]; then
+    echo "Run this as your normal user, not root (it uses sudo where needed)." >&2
+    exit 1
+fi
+
+step "1/8  Packages"
+mapfile -t PKGS < <(grep -vE '^\s*(#|$)' "$REPO/bootstrap/packages.txt")
+run sudo pacman -S --needed "${PKGS[@]}"
+
+step "2/8  User config into ~/.config"
+if [[ "$REPO" != "$HOME/.config" ]]; then
+    # Copies the tracked config (and .git, so ~/.config becomes this repo). Existing files are kept.
+    run mkdir -p "$HOME/.config"
+    run cp -an "$REPO/." "$HOME/.config/"
+else
+    echo "    repo already lives in ~/.config"
+fi
+
+step "3/8  Home dotfiles (existing ones are backed up as *.~N~)"
+for f in "$REPO"/home/.[!.]* "$REPO"/home/*; do
+    [[ -f "$f" ]] || continue
+    run install -Dm644 --backup=numbered "$f" "$HOME/$(basename "$f")"
+done
+
+step "4/8  System files into /etc"
+while IFS= read -r f; do
+    rel="${f#"$REPO/system"}"
+    run sudo install -Dm644 --backup=numbered "$f" "$rel"
+done < <(find "$REPO/system" -type f | sort)
+run sudo ln -sf /usr/share/zoneinfo/Europe/Berlin /etc/localtime
+run sudo sed -i 's/^#\(en_US\.UTF-8 UTF-8\)/\1/' /etc/locale.gen
+run sudo locale-gen
+run sudo udevadm control --reload
+soft sudo udevadm trigger /dev/uinput
+
+step "5/8  Services"
+run sudo systemctl enable --now NetworkManager.service bluetooth.service systemd-timesyncd.service
+run sudo systemctl daemon-reload
+run sudo systemctl start systemd-zram-setup@zram0.service
+soft systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service gnome-keyring-daemon.socket
+
+step "6/8  Wallpaper and folders"
+run install -Dm644 "$REPO/assets/wallpaper.png" "$HOME/Pictures/wallpaper.png"
+run mkdir -p "$HOME/Documents" "$HOME/Downloads" "$HOME/Applications"
+
+step "7/8  Git identity and Nautilus (Finder-style) settings"
+run git config --global user.name "Roel"
+run git config --global user.email "hello@roelvanderven.com"
+soft gsettings set org.gnome.nautilus.preferences default-folder-viewer 'list-view'
+soft gsettings set org.gnome.nautilus.list-view use-tree-view true
+soft gsettings set org.gnome.nautilus.list-view default-visible-columns "['name', 'size', 'type', 'date_modified']"
+soft xdg-mime default org.gnome.Nautilus.desktop inode/directory
+
+step "8/8  Claude Code CLI (npm, user prefix)"
+run npm config set prefix "$HOME/.local"
+run npm install -g @anthropic-ai/claude-code
+
+cat <<'EOF'
+
+==> Done. What this script cannot do for you (needs you, a browser, or a password):
+
+  1. Reboot once. The Broadcom Wi-Fi driver (wl, built by DKMS) and the udev rule load at boot.
+     Log in on tty1: ~/.bash_profile starts Hyprland, which autostarts the bar, wallpaper,
+     idle daemon and ydotoold.
+  2. GitHub:       gh auth login --hostname github.com --git-protocol https --web
+                   gh auth setup-git
+  3. Keyring:      the first app that saves a password (Geary, Vibe, gh) asks you to create the
+                   gnome-keyring password. Pick one you will remember.
+  4. Spotify:      run `spotify-launcher` once (it downloads Spotify's own client), then log in.
+                   Wayland flags are already in ~/.config/spotify-launcher.conf.
+  5. Vibe desktop: download the AppImage in a browser (the link sits behind a Cloudflare check):
+                   https://chat.mistral.ai/download/vibe-desktop/linux-appimage?from=docs
+                   chmod +x it and put it in ~/Applications/vibe-desktop/, then run it once.
+  6. Geary:        add your mail account. For iCloud use an app-specific password, IMAP on
+                   imap.mail.me.com (TLS) and SMTP on smtp.mail.me.com with StartTLS (port 587).
+  7. Firefox:      sign in to sync your profile.
+  8. Antigravity CLI (optional, was installed with its own script):
+                   curl -fsSL https://antigravity.google/cli/install.sh | bash
+                   Read the script first if you want to.
+EOF
