@@ -36,7 +36,7 @@ hl.monitor({
 
 -- Set programs that you use
 local terminal    = "kitty"
-local fileManager = "thunar"
+local fileManager = "nautilus"
 local menu        = "wofi --show drun"
 local lock        = "hyprlock"
 
@@ -404,4 +404,14 @@ hl.window_rule({
 
     move  = "20 monitor_h-120",
     float = true,
+})
+
+-- Finder-style Quick Look (spacebar in Nautilus): floating, centered, comfortable size
+hl.window_rule({
+    name  = "quick-look",
+    match = { class = "^org.gnome.NautilusPreviewer$" },
+
+    float  = true,
+    center = true,
+    size   = "780 520",
 })
