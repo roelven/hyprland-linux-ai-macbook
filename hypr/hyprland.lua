@@ -55,6 +55,9 @@ hl.on("hyprland.start", function ()
   hl.exec_cmd("command -v quickshell >/dev/null && quickshell")
   hl.exec_cmd("command -v hypridle >/dev/null && hypridle")
   hl.exec_cmd("command -v hyprpaper >/dev/null && hyprpaper")
+  -- Virtual input daemon so Claude can click/type for UI testing. Needs /dev/uinput access
+  -- (re-run the setfacl line after a reboot); exits harmlessly if that is missing.
+  hl.exec_cmd("command -v ydotoold >/dev/null && ! pgrep -x ydotoold >/dev/null && ydotoold")
 end)
 
 
