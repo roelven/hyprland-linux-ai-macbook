@@ -24,11 +24,10 @@ config files in place. A `.gitignore` whitelist keeps everything else in `~/.con
 ## Recovering the machine
 
 1. Install a base Arch system (bootloader, user `roel`, network) and log in as that user.
-2. Get this repository (it is private, so `gh` has to be signed in first):
+2. Get this repository (it is public, so no login is needed):
    ```sh
-   sudo pacman -S --needed git github-cli
-   gh auth login --hostname github.com --git-protocol https --web
-   gh repo clone roelven/macbook-air-config ~/config-restore
+   sudo pacman -S --needed git
+   git clone https://github.com/roelven/hyprland-linux-ai-macbook ~/config-restore
    ```
 3. Preview, then run the bootstrap:
    ```sh
