@@ -71,7 +71,7 @@ soft gsettings set org.gnome.nautilus.list-view default-visible-columns "['name'
 soft gsettings set org.gnome.desktop.interface font-name 'Inter 10'
 soft gsettings set org.gnome.desktop.interface document-font-name 'Inter 10'
 soft gsettings set org.gnome.desktop.interface monospace-font-name 'MesloLGS Nerd Font Mono 10'
-soft gsettings set org.gnome.desktop.interface font-antialiasing 'rgba'
+soft gsettings set org.gnome.desktop.interface font-antialiasing 'grayscale'
 soft gsettings set org.gnome.desktop.interface font-hinting 'slight'
 run fc-cache -f
 soft xdg-mime default org.gnome.Nautilus.desktop inode/directory
